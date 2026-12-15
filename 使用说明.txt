@@ -1,0 +1,25 @@
+﻿分形噪波随机器 1.0
+
+安装位置
+在所用 After Effects 的安装目录下找到 Scripts/ScriptUI Panels。
+Windows 示例
+C:\Program Files\Adobe\Adobe After Effects <版本>\Support Files\Scripts\ScriptUI Panels\
+macOS 示例
+/Applications/Adobe After Effects <版本>/Scripts/ScriptUI Panels/
+如果 AE 装在其他位置，使用实际安装目录。装有多个 AE 版本时，把文件复制到你要使用的那个版本。
+
+安装
+1. 退出 After Effects。
+2. 将 Fractal Noise Randomizer.jsx 复制到上述 ScriptUI Panels 目录。
+3. 启动 AE，从「窗口」菜单底部打开 Fractal Noise Randomizer.jsx。面板可以停靠到工作区中。
+
+卸载
+退出 AE，从安装位置移除 Fractal Noise Randomizer.jsx，再重新启动 AE。
+
+使用
+在合成中点「生成 / 随机化」。选区内没找到分形噪波时，生成全幅纯色层并添加效果。
+选中含分形噪波的一个或多个图层时，处理其中的分形噪波。如果在某个图层上选中了具体效果或效果属性，则该图层仅处理选中的对应效果。
+勾选的数值参数围绕当前值随机变化。滑杆越高，变化越大。
+分形与杂色类型是离散选项，强度决定更换类型的概率。缩放遵循效果当前的统一缩放设置。
+0% 保留当前参数。需要新建时使用效果默认参数。
+面板略过锁定图层、带关键帧或已启用表达式的参数。一次点击可用 AE 撤销。
