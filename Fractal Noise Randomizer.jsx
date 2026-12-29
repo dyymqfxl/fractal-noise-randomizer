@@ -5,14 +5,14 @@
     var fields = [
         ["分形类型", "0001", "menu", 17],
         ["杂色类型", "0002", "menu", 4],
-        ["对比度", "0004", "delta", 100],
-        ["亮度", "0005", "delta", 75],
-        ["旋转", "0008", "delta", 180],
-        ["缩放", "0010", "scale", 4],
-        ["复杂度", "0015", "delta", 3],
-        ["子影响 (%)", "0017", "delta", 45],
-        ["子缩放", "0018", "scale", 3],
-        ["子旋转", "0019", "delta", 180]
+        ["对比度", "0004", "delta", 100, 65, 160],
+        ["亮度", "0005", "delta", 75, -20, 20],
+        ["旋转", "0008", "delta", 180, -180, 180],
+        ["缩放", "0010", "range", 0, 20, 600],
+        ["复杂度", "0015", "delta", 3, 2, 8],
+        ["子影响 (%)", "0017", "delta", 45, 25, 100],
+        ["子缩放", "0018", "scale", 3, 30, 85],
+        ["子旋转", "0019", "delta", 180, -180, 180]
     ];
 
     function parameter(effect, suffix) {
@@ -56,24 +56,65 @@
         var max = prop.hasMax ? prop.maxValue : Infinity;
         var next;
         if (kind === "menu") {
-            if (Math.random() >= strength) return 0;
             var first = min > 0 && isFinite(min) ? Math.ceil(min) : 1;
-            var last = isFinite(max) ? Math.floor(max) : span;
-            if (first >= last) return 0;
-            if (value >= first && value <= last) {
-                next = first + Math.floor(Math.random() * (last - first));
-                if (next >= value) next++;
-            } else {
-                next = first + Math.floor(Math.random() * (last - first + 1));
+            var last = Math.min(Math.floor(max), span);
+            var options = [];
+            var currentAllowed = false;
+            for (var choice = first; choice <= last; choice++) {
+                // AE 23.6 renders these variants nearly white or as sparse dots under tested settings.
+                if (field[1] === "0001" && (choice === 5 || choice === 6 || choice === 10 || choice === 15 || choice === 16)) continue;
+                if (choice === value) currentAllowed = true;
+                else options.push(choice);
             }
+            if (Math.random() >= strength && currentAllowed) return 0;
+            if (!options.length) return 0;
+            next = options[Math.floor(Math.random() * options.length)];
         } else {
-            var direction = (2 * Math.random() - 1) * strength;
-            next = kind === "scale" ? value * Math.pow(span, direction) : value + span * direction;
+            min = Math.max(min, field[4]);
+            max = Math.min(max, field[5]);
+            if (min > max) return -1;
+            var center = Math.max(min, Math.min(max, value));
+            var draw = Math.random();
+            var direction = (2 * draw - 1) * strength;
+            if (kind === "range") {
+                var target = min + (max - min) * draw;
+                next = center + (target - center) * strength;
+            } else {
+                next = kind === "scale" ? center * Math.pow(span, direction) : center + span * direction;
+            }
+            // Reflect overshoot so repeated clicks do not stick to a limit.
+            var width = max - min;
+            if (width > 0) {
+                var offset = ((next - min) % (2 * width) + 2 * width) % (2 * width);
+                next = min + Math.min(offset, 2 * width - offset);
+            }
         }
         next = Math.max(min, Math.min(max, next));
-        if (next === value) return 0;
+        if (Math.abs(next - value) < 0.000001) return 0;
         prop.setValue(next);
         return 1;
+    }
+
+    function repairSelected(comp) {
+        var found = findEffects(comp.selectedLayers);
+        var count = 0;
+        app.beginUndoGroup("修复分形噪波灰点");
+        try {
+            for (var i = 0; i < found.length; i++) {
+                if (found[i].locked) continue;
+                var type = parameter(found[i].effect, "0001");
+                if (!type || type.numKeys > 0 || type.expressionEnabled) continue;
+                type.setValue(type.value === 1 ? 3 : 1);
+                count++;
+            }
+        } finally {
+            app.endUndoGroup();
+        }
+        return count ? "已切换 " + count + " 个分形类型。" : "未找到可切换的分形类型。";
+    }
+
+    function undoLast() {
+        app.executeCommand(16); // Edit > Undo
     }
 
     function run(comp, enabled, percent) {
@@ -173,8 +214,30 @@
     }
 
     var button = panel.add("button", undefined, "生成 / 随机化");
+    var actions = panel.add("group");
+    actions.alignChildren = ["fill", "center"];
+    var repairButton = actions.add("button", undefined, "修复灰点");
+    repairButton.helpTip = "切换选中效果的分形类型，可撤回";
+    var undoButton = actions.add("button", undefined, "撤回（AE）");
     var status = panel.add("statictext", undefined, "请选择合成。", { truncate: "end" });
     status.preferredSize.width = 245;
+    repairButton.onClick = function () {
+        var comp = app.project && app.project.activeItem;
+        if (!(comp instanceof CompItem)) {
+            status.text = "请先打开一个合成。";
+            return;
+        }
+        try {
+            status.text = repairSelected(comp);
+        } catch (error) {
+            alert(title + "\n" + error.toString());
+        }
+    };
+    undoButton.helpTip = "撤回 AE 撤销记录中的最近一步";
+    undoButton.onClick = function () {
+        undoLast();
+        status.text = "已调用 AE 撤回。";
+    };
     button.onClick = function () {
         var comp = app.project && app.project.activeItem;
         if (!(comp instanceof CompItem)) {
@@ -197,3 +260,9 @@
         panel.show();
     }
 }(this));
+
+
+
+
+
+
